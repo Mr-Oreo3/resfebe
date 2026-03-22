@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Resfebe – Emoji Bulmaca</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;800&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0c29;
+    --surface: #1a1740;
+    --card: #231f5c;
+    --accent: #f7c948;
+    --accent2: #ff6b6b;
+    --accent3: #6be8c2;
+    --text: #f0eeff;
+    --muted: #9b97c9;
+    --correct: #6be8c2;
+    --wrong: #ff6b6b;
+    --radius: 18px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-image: radial-gradient(ellipse at 20% 20%, #2a1f6e55 0%, transparent 60%),
+                      radial-gradient(ellipse at 80% 80%, #1a4a6e55 0%, transparent 60%);
+  }
+  header { text-align: center; padding: 2rem 1rem 1rem; }
+  header h1 {
+    font-family: 'Baloo 2', cursive;
+    font-size: clamp(2rem, 6vw, 3.5rem);
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2), var(--accent3));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    letter-spacing: -1px;
+  }
+  header p { color: var(--muted); font-size: 1rem; margin-top: .3rem; }
+  .progress-bar-wrap {
+    max-width: 600px; margin: .8rem auto 0;
+    background: var(--surface); border-radius: 99px; height: 10px; overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent3), var(--accent));
+    border-radius: 99px; transition: width .5s ease;
+  }
+  .score-label { text-align: center; color: var(--accent); font-weight: 700; font-size: .95rem; margin-top: .4rem; }
+
+  /* BANK */
+  .bank-wrap { max-width: 640px; margin: 0 auto 1.2rem; padding: 0 1rem; }
+  .bank-label { font-size: .78rem; color: var(--muted); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: .5rem; }
+  .answer-bank { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
+  .answer-chip {
+    background: var(--card); border: 1.5px solid rgba(255,255,255,.1);
+    border-radius: 99px; padding: .4rem 1.1rem;
+    font-size: .95rem; font-weight: 700;
+    cursor: grab; user-select: none;
+    transition: transform .15s, opacity .2s, background .2s;
+    color: var(--text);
+  }
+  .answer-chip:active { cursor: grabbing; transform: scale(1.08); }
+  .answer-chip.used { opacity: .25; pointer-events: none; text-decoration: line-through; }
+  .answer-chip:not(.used):hover { background: #2e2870; }
+  .answer-chip.selected { outline: 2.5px solid var(--accent); background: #2e2870; }
+
+  /* CARD */
+  .card {
+    background: var(--surface); border: 1.5px solid rgba(255,255,255,.07);
+    border-radius: var(--radius); max-width: 640px; margin: 1.5rem auto;
+    padding: 1.8rem 1.6rem 1.4rem; position: relative; box-shadow: 0 8px 40px #00000055;
+  }
+  .card-number {
+    position: absolute; top: -14px; left: 1.4rem;
+    background: var(--accent); color: #1a1740; font-weight: 800; font-size: .8rem;
+    border-radius: 99px; padding: 2px 14px; font-family: 'Baloo 2', cursive; letter-spacing: .5px;
+  }
+  .emoji-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: 1.2rem; }
+  .emoji-box { font-size: 2.2rem; background: var(--card); border-radius: 14px; padding: .35rem .7rem; user-select: none; }
+  .emoji-plus { font-size: 1.4rem; color: var(--muted); font-weight: 700; }
+  .emoji-eq   { font-size: 1.3rem; color: var(--accent); font-weight: 800; }
+
+  /* DROP ZONE */
+  .drop-zone {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 160px; height: 52px;
+    border: 2.5px dashed var(--muted); border-radius: 14px;
+    padding: 0 1rem; font-size: 1.1rem; font-weight: 700;
+    color: var(--muted); background: var(--card);
+    transition: border-color .2s, background .2s; cursor: pointer;
+  }
+  .drop-zone.drag-over { border-color: var(--accent3); background: #6be8c220; }
+  .drop-zone.filled    { border-style: solid; border-color: var(--accent); color: var(--text); }
+  .drop-zone.correct   { border-color: var(--correct); background: #6be8c222; color: var(--correct); }
+  .drop-zone.wrong     { border-color: var(--wrong); background: #ff6b6b22; color: var(--wrong); animation: shake .35s; }
+  .drop-zone:not(.correct):hover { border-color: var(--accent); background: #f7c94811; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-7px)} 75%{transform:translateX(7px)} }
+
+  /* BUTTONS */
+  .card-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .8rem; align-items: center; }
+  .reveal-btn, .speak-btn {
+    border-radius: 99px; font-family: 'Nunito', sans-serif; font-weight: 700; cursor: pointer;
+    transition: border-color .2s, color .2s, background .2s, transform .1s;
+  }
+  .reveal-btn {
+    background: none; border: 1.5px solid var(--muted); color: var(--muted); font-size: .82rem; padding: .32rem .9rem;
+  }
+  .reveal-btn:hover { border-color: var(--accent3); color: var(--accent3); }
+  .speak-btn {
+    background: #6be8c215; border: 1.5px solid var(--accent3); color: var(--accent3);
+    font-size: .82rem; padding: .32rem .9rem; display: inline-flex; align-items: center; gap: .3rem;
+  }
+  .speak-btn:hover { background: #6be8c230; transform: scale(1.04); }
+  .speak-btn.speaking { animation: pulse .55s infinite alternate; }
+  @keyframes pulse { from{opacity:1} to{opacity:.4} }
+
+  /* REVEAL PANEL */
+  .reveal-panel {
+    display: none; background: var(--card); border-radius: 14px;
+    padding: 1rem 1.2rem; margin-top: .9rem;
+    border-left: 4px solid var(--accent3);
+    font-size: .95rem; line-height: 1.7; animation: fadeIn .35s ease;
+  }
+  .reveal-panel.show { display: block; }
+  .panel-top { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .2rem; }
+  .word-en { font-size: 1.3rem; font-weight: 800; color: var(--accent); font-family: 'Baloo 2', cursive; }
+  .speak-inline {
+    background: none; border: 1.5px solid var(--accent3); border-radius: 99px;
+    color: var(--accent3); font-size: .75rem; padding: .15rem .6rem;
+    cursor: pointer; font-family: 'Nunito', sans-serif; font-weight: 700;
+    display: inline-flex; align-items: center; gap: .25rem; transition: background .2s;
+  }
+  .speak-inline:hover { background: #6be8c220; }
+  .speak-inline.speaking { animation: pulse .55s infinite alternate; }
+  .pronunciation { color: var(--accent3); font-style: italic; font-size: .88rem; margin-bottom: .25rem; }
+  .word-tr { color: var(--muted); margin-bottom: .45rem; }
+  .example { color: var(--text); }
+  .example em { color: var(--accent3); font-style: normal; font-weight: 700; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+
+  /* SUMMARY */
+  #summary { display: none; text-align: center; padding: 3rem 1rem; animation: fadeIn .6s ease; }
+  #summary h2 {
+    font-family: 'Baloo 2', cursive; font-size: 2.5rem;
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: .5rem;
+  }
+  #summary p { color: var(--muted); font-size: 1.1rem; margin-bottom: 2rem; }
+  #restart-btn {
+    background: linear-gradient(135deg, var(--accent), #ffac33); color: #1a1740;
+    font-weight: 800; font-size: 1.1rem; font-family: 'Baloo 2', cursive;
+    border: none; border-radius: 99px; padding: .9rem 2.5rem; cursor: pointer; transition: transform .15s;
+  }
+  #restart-btn:hover { transform: scale(1.05); }
+  footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 2rem 1rem; opacity: .5; }
+
+  @media(max-width:480px){
+    .emoji-box { font-size: 1.8rem; padding: .3rem .5rem; }
+    .card { padding: 1.4rem 1rem 1rem; }
+    .drop-zone { min-width: 120px; font-size: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧩 Resfebe</h1>
+  <p>Emojileri birleştir → kelimeyi bul → sürükle bırak!</p>
+  <div class="progress-bar-wrap">
+    <div class="progress-bar-fill" id="progress" style="width:0%"></div>
+  </div>
+  <div class="score-label" id="scoreLabel">0 / 26 doğru</div>
+</header>
+
+<div id="game"></div>
+
+<div id="summary">
+  <h2>🎉 Tebrikler!</h2>
+  <p id="summaryText"></p>
+  <button id="restart-btn" onclick="init()">🔀 Yeniden Karıştır &amp; Oyna</button>
+</div>
+
+<footer>Resfebe • Emoji Bulmaca Oyunu</footer>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const ALL_PUZZLES = [
+  { emojis:["🦶","🏀"],        answer:"Football",                    pron:"/ˈfʊt.bɔːl/",                   tr:"Futbol / Amerikan futbolu",               ex:"They watched the <em>football</em> match together." },
+  { emojis:["🍳","🍰"],        answer:"Pancake",                     pron:"/ˈpæn.keɪk/",                   tr:"Pankek",                                  ex:"She made fluffy <em>pancakes</em> for breakfast." },
+  { emojis:["❄️","👨"],        answer:"Snowman",                     pron:"/ˈsnəʊ.mæn/",                   tr:"Kardan adam",                             ex:"The kids built a <em>snowman</em> in the garden." },
+  { emojis:["👂","💍"],        answer:"Earring",                     pron:"/ˈɪə.rɪŋ/",                     tr:"Küpe",                                    ex:"She lost one <em>earring</em> at the party." },
+  { emojis:["🌞","🌻"],        answer:"Sunflower",                   pron:"/ˈsʌn.flaʊ.ər/",               tr:"Ayçiçeği",                                ex:"The field was full of bright <em>sunflowers</em>." },
+  { emojis:["⛈️","🧥"],        answer:"Stormcoat",                   pron:"/ˈstɔːm.kəʊt/",                tr:"Yağmurluk / fırtına paltosu",             ex:"He grabbed his <em>stormcoat</em> before heading out." },
+  { emojis:["🖐️","✍️"],       answer:"Handwriting",                 pron:"/ˈhænd.raɪ.tɪŋ/",              tr:"El yazısı",                               ex:"Her <em>handwriting</em> is very neat and elegant." },
+  { emojis:["🌊","🐚"],        answer:"Seashell",                    pron:"/ˈsiː.ʃel/",                    tr:"Deniz kabuğu",                            ex:"She collected <em>seashells</em> along the beach." },
+  { emojis:["🧊","🧴"],        answer:"Ice cream",                   pron:"/ˈaɪs kriːm/",                  tr:"Dondurma",                                ex:"Can I have a chocolate <em>ice cream</em>, please?" },
+  { emojis:["☀️","🌄"],        answer:"Sunday",                      pron:"/ˈsʌn.deɪ/",                    tr:"Pazar günü",                              ex:"We always have a family brunch on <em>Sunday</em>." },
+  { emojis:["🚪","🔔"],        answer:"Doorbell",                    pron:"/ˈdɔː.bel/",                    tr:"Kapı zili",                               ex:"Someone rang the <em>doorbell</em> at midnight." },
+  { emojis:["🌠","🐟"],        answer:"Starfish",                    pron:"/ˈstɑː.fɪʃ/",                   tr:"Denizyıldızı",                            ex:"They spotted a <em>starfish</em> in the tidal pool." },
+  { emojis:["🌙","💡"],        answer:"Moonlight",                   pron:"/ˈmuːn.laɪt/",                  tr:"Ay ışığı",                                ex:"They danced by the <em>moonlight</em> on the rooftop." },
+  { emojis:["🔋","🏦"],        answer:"Powerbank",                   pron:"/ˈpaʊ.ər.bæŋk/",               tr:"Taşınabilir şarj aleti",                  ex:"Don't forget to charge your <em>powerbank</em> before the trip." },
+  { emojis:["🚗","🐈"],        answer:"Carpet",                      pron:"/ˈkɑː.pɪt/",                    tr:"Halı",                                    ex:"The living room has a beautiful Persian <em>carpet</em>." },
+  { emojis:["🍵","🏫"],        answer:"Teacher",                     pron:"/ˈtiː.tʃər/",                   tr:"Öğretmen",                                ex:"My <em>teacher</em> explained the topic very clearly." },
+  { emojis:["🔨","🧊"],        answer:"Break the ice",               pron:"/breɪk ðə aɪs/",                tr:"Ortamı yumuşatmak / buz kırmak",          ex:"He told a joke to <em>break the ice</em> at the meeting." },
+  { emojis:["👂","2️⃣","👂"],  answer:"From ear to ear",             pron:"/frəm ɪər tə ɪər/",             tr:"Kulaktan kulağa (çok geniş gülümsemek)",  ex:"She was grinning <em>from ear to ear</em> when she got the news." },
+  { emojis:["⏳","💰"],        answer:"Time is money",               pron:"/taɪm ɪz ˈmʌni/",               tr:"Zaman paradır",                           ex:"Hurry up – <em>time is money</em>!" },
+  { emojis:["🧈","🪰"],        answer:"Butterfly",                   pron:"/ˈbʌt.ər.flaɪ/",               tr:"Kelebek",                                 ex:"A beautiful <em>butterfly</em> landed on her hand." },
+  { emojis:["🚶","🧱"],        answer:"Walk into a wall",            pron:"/wɔːk ˈɪntə ə wɔːl/",          tr:"Duvara çarpmak / çıkmaza girmek",         ex:"The negotiations <em>walked into a wall</em> again." },
+  { emojis:["🐱","👜"],        answer:"Let the cat out of the bag",  pron:"/let ðə kæt aʊt əv ðə bæɡ/",  tr:"Sırrı ifşa etmek",                        ex:"She <em>let the cat out of the bag</em> about the surprise party." },
+  { emojis:["🌧️","🐱","🐶"],  answer:"It's raining cats and dogs", pron:"/ɪts ˈreɪnɪŋ kæts ænd dɒɡz/", tr:"Bardaktan boşanırcasına yağmur yağmak",   ex:"Take an umbrella – <em>it's raining cats and dogs</em> outside." },
+  { emojis:["❤️","🪨"],        answer:"Heart of stone",              pron:"/hɑːt əv stəʊn/",               tr:"Taş kalpli olmak",                        ex:"He didn't cry once – he has a <em>heart of stone</em>." },
+  { emojis:["🧱","🧱"],        answer:"Brick by brick",              pron:"/brɪk baɪ brɪk/",               tr:"Adım adım / taş taş üstüne",              ex:"They rebuilt the community <em>brick by brick</em>." },
+  { emojis:["🐺","🚪"],        answer:"Wolf at the door",            pron:"/wʊlf æt ðə dɔːr/",            tr:"Kapıda kurt (ekonomik tehlike)",           ex:"With bills piling up, there was a <em>wolf at the door</em>." },
+];
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let puzzles = [];
+let bankOrder = [];
+let answered = {};
+let score = 0;
+let selectedChip = null;
+
+// ── UTILS ─────────────────────────────────────────────────────────────────────
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ── SPEECH ────────────────────────────────────────────────────────────────────
+let currentBtn = null;
+
+function getBestEnglishVoice() {
+  const voices = window.speechSynthesis.getVoices();
+  const isEnglish = v =>
+    v.lang.toLowerCase().startsWith('en') &&
+    !v.lang.toLowerCase().startsWith('tr') &&
+    !v.name.toLowerCase().includes('türkçe') &&
+    !v.name.toLowerCase().includes('turkish');
+  return voices.find(v => v.lang === 'en-US' && isEnglish(v))
+      || voices.find(v => v.lang === 'en-GB' && isEnglish(v))
+      || voices.find(v => isEnglish(v))
+      || null;
+}
+
+function speak(text, btnEl) {
+  if (!window.speechSynthesis) { alert('Bu tarayıcı ses sentezini desteklemiyor.'); return; }
+  window.speechSynthesis.cancel();
+  if (currentBtn) { currentBtn.classList.remove('speaking'); currentBtn = null; }
+
+  const doSpeak = () => {
+    const utt = new SpeechSynthesisUtterance(text);
+    utt.lang = 'en-US';
+    utt.rate = 0.82;
+    utt.pitch = 1;
+
+    const voice = getBestEnglishVoice();
+    if (voice) {
+      utt.voice = voice;
+      utt.lang = voice.lang; // use the voice's own lang tag to avoid browser override
+    }
+
+    if (btnEl) {
+      currentBtn = btnEl;
+      btnEl.classList.add('speaking');
+      utt.onend  = () => { btnEl.classList.remove('speaking'); currentBtn = null; };
+      utt.onerror= () => { btnEl.classList.remove('speaking'); currentBtn = null; };
+    }
+    window.speechSynthesis.speak(utt);
+  };
+
+  // Voices may not be loaded yet — wait if needed
+  const voices = window.speechSynthesis.getVoices();
+  if (voices.length > 0) {
+    doSpeak();
+  } else {
+    window.speechSynthesis.onvoiceschanged = () => { window.speechSynthesis.onvoiceschanged = null; doSpeak(); };
+  }
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+function init() {
+  puzzles   = shuffle(ALL_PUZZLES);
+  bankOrder = shuffle([...Array(puzzles.length).keys()]);
+  answered  = {};
+  score     = 0;
+  selectedChip = null;
+  document.getElementById('summary').style.display = 'none';
+  document.getElementById('game').style.display = '';
+  render();
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function render() {
+  updateScore();
+  const game = document.getElementById('game');
+  game.innerHTML = '';
+
+  // ---- Answer bank (chip order shuffled separately) ----
+  const bankWrap = document.createElement('div');
+  bankWrap.className = 'bank-wrap';
+  const bankLabel = document.createElement('div');
+  bankLabel.className = 'bank-label';
+  bankLabel.textContent = '🗂️ Kelime Havuzu — sürükle veya seç → bırak';
+  bankWrap.appendChild(bankLabel);
+
+  const bank = document.createElement('div');
+  bank.className = 'answer-bank';
+  bank.id = 'answer-bank';
+
+  bankOrder.forEach(pi => {
+    const p = puzzles[pi];
+    const chip = document.createElement('div');
+    chip.className = 'answer-chip' + (answered[pi] ? ' used' : '');
+    chip.textContent = p.answer;
+    chip.draggable = !answered[pi];
+    chip.dataset.answer = p.answer;
+    chip.dataset.idx = pi;
+
+    chip.addEventListener('dragstart', e => {
+      deselectChip();
+      e.dataTransfer.setData('text/plain', p.answer + '|||' + pi);
+    });
+    chip.addEventListener('click', () => {
+      if (answered[pi]) return;
+      if (selectedChip === chip) { deselectChip(); return; }
+      deselectChip();
+      selectedChip = chip;
+      chip.classList.add('selected');
+    });
+    bank.appendChild(chip);
+  });
+
+  bankWrap.appendChild(bank);
+  game.appendChild(bankWrap);
+
+  // ---- Puzzle cards (puzzles already shuffled) ----
+  puzzles.forEach((p, i) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'card-' + i;
+
+    const num = document.createElement('div');
+    num.className = 'card-number';
+    num.textContent = '#' + (i + 1);
+    card.appendChild(num);
+
+    // Emoji row
+    const row = document.createElement('div');
+    row.className = 'emoji-row';
+    p.emojis.forEach((em, j) => {
+      if (j > 0) {
+        const plus = document.createElement('span');
+        plus.className = 'emoji-plus';
+        plus.textContent = '+';
+        row.appendChild(plus);
+      }
+      const box = document.createElement('span');
+      box.className = 'emoji-box';
+      box.textContent = em;
+      row.appendChild(box);
+    });
+    const eq = document.createElement('span');
+    eq.className = 'emoji-eq';
+    eq.textContent = '=';
+    row.appendChild(eq);
+
+    // Drop zone
+    const dz = document.createElement('div');
+    dz.className = 'drop-zone' + (answered[i] ? ' correct filled' : '');
+    dz.id = 'dz-' + i;
+    dz.textContent = answered[i] ? p.answer : '❓ buraya bırak';
+    dz.dataset.puzzleIdx = i;
+
+    dz.addEventListener('dragover', e => { e.preventDefault(); if (!answered[i]) dz.classList.add('drag-over'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault();
+      dz.classList.remove('drag-over');
+      if (answered[i]) return;
+      const raw = e.dataTransfer.getData('text/plain');
+      const parts = raw.split('|||');
+      checkAnswer(i, parts[0], parseInt(parts[1]), dz);
+    });
+    dz.addEventListener('click', () => {
+      if (answered[i]) return;
+      if (selectedChip) {
+        const ans = selectedChip.dataset.answer;
+        const src = parseInt(selectedChip.dataset.idx);
+        deselectChip();
+        checkAnswer(i, ans, src, dz);
+      }
+    });
+
+    row.appendChild(dz);
+    card.appendChild(row);
+
+    // Action buttons row
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+    actions.id = 'actions-' + i;
+
+    if (!answered[i]) {
+      const revBtn = document.createElement('button');
+      revBtn.className = 'reveal-btn';
+      revBtn.textContent = '📖 İpucu / Cevabı Gör';
+      revBtn.onclick = () => toggleReveal(i);
+      actions.appendChild(revBtn);
+    } else {
+      // already answered: show speak button
+      actions.appendChild(makeSpeakBtn(p.answer));
+    }
+    card.appendChild(actions);
+
+    // Reveal panel
+    const panel = document.createElement('div');
+    panel.className = 'reveal-panel' + (answered[i] ? ' show' : '');
+    panel.id = 'panel-' + i;
+    panel.appendChild(makePanelContent(p, !answered[i]));
+    card.appendChild(panel);
+
+    game.appendChild(card);
+  });
+}
+
+// ── PANEL CONTENT ─────────────────────────────────────────────────────────────
+function makePanelContent(p, showSpeakInline) {
+  const frag = document.createDocumentFragment();
+
+  const top = document.createElement('div');
+  top.className = 'panel-top';
+
+  const wordEl = document.createElement('span');
+  wordEl.className = 'word-en';
+  wordEl.textContent = p.answer;
+  top.appendChild(wordEl);
+
+  if (showSpeakInline) {
+    const si = document.createElement('button');
+    si.className = 'speak-inline';
+    si.innerHTML = '🔊 Dinle';
+    si.onclick = () => speak(p.answer, si);
+    top.appendChild(si);
+  }
+
+  frag.appendChild(top);
+
+  const pron = document.createElement('div');
+  pron.className = 'pronunciation';
+  pron.textContent = p.pron;
+  frag.appendChild(pron);
+
+  const tr = document.createElement('div');
+  tr.className = 'word-tr';
+  tr.innerHTML = '🇹🇷 <strong>' + p.tr + '</strong>';
+  frag.appendChild(tr);
+
+  const ex = document.createElement('div');
+  ex.className = 'example';
+  ex.innerHTML = '💬 ' + p.ex;
+  frag.appendChild(ex);
+
+  return frag;
+}
+
+function makeSpeakBtn(answer) {
+  const sb = document.createElement('button');
+  sb.className = 'speak-btn';
+  sb.innerHTML = '🔊 Dinle';
+  sb.onclick = () => speak(answer, sb);
+  return sb;
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function deselectChip() {
+  if (selectedChip) { selectedChip.classList.remove('selected'); selectedChip = null; }
+}
+
+function toggleReveal(i) {
+  const panel = document.getElementById('panel-' + i);
+  if (panel) panel.classList.toggle('show');
+}
+
+function checkAnswer(puzzleIdx, droppedAnswer, srcChipIdx, dz) {
+  const p = puzzles[puzzleIdx];
+  if (answered[puzzleIdx]) return;
+
+  if (droppedAnswer.toLowerCase() === p.answer.toLowerCase()) {
+    // ✅ Correct
+    answered[puzzleIdx] = true;
+    score++;
+    dz.textContent = p.answer;
+    dz.className = 'drop-zone correct filled';
+
+    // open panel; rebuild content without speak-inline (add speak button to actions instead)
+    const panel = document.getElementById('panel-' + puzzleIdx);
+    if (panel) {
+      panel.innerHTML = '';
+      panel.appendChild(makePanelContent(p, false));
+      panel.classList.add('show');
+    }
+
+    // swap Reveal btn → Speak btn in actions
+    const actions = document.getElementById('actions-' + puzzleIdx);
+    if (actions) {
+      actions.innerHTML = '';
+      actions.appendChild(makeSpeakBtn(p.answer));
+    }
+
+    // mark chip used
+    const chip = document.querySelector(`.answer-chip[data-idx="${srcChipIdx}"]`);
+    if (chip) { chip.classList.add('used'); chip.draggable = false; }
+
+    updateScore();
+    if (score === puzzles.length) setTimeout(showSummary, 900);
+  } else {
+    // ❌ Wrong
+    dz.classList.add('wrong');
+    setTimeout(() => { dz.className = 'drop-zone'; }, 600);
+  }
+}
+
+function updateScore() {
+  const pct = (score / puzzles.length * 100).toFixed(0);
+  document.getElementById('progress').style.width = pct + '%';
+  document.getElementById('scoreLabel').textContent = `${score} / ${puzzles.length} doğru`;
+}
+
+function showSummary() {
+  document.getElementById('game').style.display = 'none';
+  document.getElementById('summary').style.display = 'block';
+  document.getElementById('summaryText').textContent =
+    `Tüm ${puzzles.length} soruyu tamamladın! Harika iş çıkardın 🌟`;
+}
+
+// Preload voices
+if (window.speechSynthesis) {
+  window.speechSynthesis.getVoices();
+  window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+}
+
+init();
+</script>
+</body>
+</html>
